@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>전기차 에너지 소비 시뮬레이션</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--card2:#eef0f5;--bd:#d9dde6;--tx:#1d2433;--mut:#5d6985;--dim:#8590a8;--btn:#e8ecf4;--act:#dbe7ff;--actbd:#4a7de0;--good:#1f9d57;--bad:#d9453d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1117;--card:#13192a;--card2:#0f1117;--bd:#1e2d45;--tx:#e0e6f0;--mut:#8a9ab8;--dim:#5a6a8a;--btn:#1a2235;--act:#1d3461;--actbd:#3a6ac0;--good:#4ab870;--bad:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1117;--card:#13192a;--card2:#0f1117;--bd:#1e2d45;--tx:#e0e6f0;--mut:#8a9ab8;--dim:#5a6a8a;--btn:#1a2235;--act:#1d3461;--actbd:#3a6ac0;--good:#4ab870;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:var(--bg);color:var(--tx);font-size:13px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 16px}
+.hdr{text-align:center;padding:10px 0 8px;border-bottom:1px solid var(--bd);margin-bottom:12px}
+.hdr-title{font-size:17px;font-weight:600}
+.hdr-day{font-size:13px;color:var(--dim);margin-top:3px}
+.ctrl{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.btn{background:var(--btn);border:1px solid var(--bd);color:var(--mut);padding:5px 14px;border-radius:6px;cursor:pointer;font-size:12px}
+.btn:hover{color:var(--tx)}
+.btn.active{background:var(--act);border-color:var(--actbd);color:var(--tx)}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:12px}
+.st{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:8px}
+.set{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 6px}
+.row label{font-size:11px;color:var(--mut)}
+.row output{font-size:11px;font-weight:600}
+.row input{grid-column:1/3;width:100%}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.pc{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.ph{padding:6px 12px;font-size:12px;font-weight:600;border-bottom:1px solid var(--bd)}
+canvas.cv{width:100%;display:block;aspect-ratio:480/100}
+.gauge{height:8px;background:var(--card2);margin:0 10px 6px;border-radius:4px;overflow:hidden}
+.gauge i{display:block;height:100%;width:100%;border-radius:4px;transition:width .15s}
+.stat{font-size:11px;text-align:center;padding:3px 8px;min-height:22px;border-top:1px solid var(--bd);color:var(--dim)}
+.info{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--bd)}
+.ic{background:var(--card);padding:6px 4px;text-align:center}
+.iv{font-size:13px;font-weight:600}
+.il{font-size:10px;color:var(--dim);margin-top:2px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10px;color:var(--mut);margin-bottom:8px;justify-content:center}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend i{width:10px;height:10px;border-radius:2px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.cl{font-size:11px;color:var(--mut);margin-bottom:6px;text-align:center}
+.cw{position:relative;height:150px}
+.log{background:var(--card2);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;max-height:84px;overflow-y:auto;font-size:11px;color:var(--mut);line-height:1.6}
+.result{display:none}
+.rt{font-size:13px;font-weight:600;text-align:center;margin-bottom:10px}
+.rg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rc{background:var(--card2);border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center;line-height:1.7}
+.good{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}
+@media (max-width:720px){.set,.grid3,.charts,.rg{grid-template-columns:1fr}.set{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="hdr-title">⚡ 전기차 에너지 소비 시뮬레이션</div>
+    <div class="hdr-day" id="dayDisp">시뮬레이션 준비 중...</div>
+  </div>
+
+  <div class="ctrl">
+    <button class="btn" id="btnPlay">▶ 시작</button>
+    <button class="btn" id="btnReset">↺ 초기화</button>
+    <span style="font-size:12px;color:var(--dim)">속도:</span>
+    <button class="btn" data-sp="1">1×</button>
+    <button class="btn" data-sp="3">3×</button>
+    <button class="btn" data-sp="7">7×</button>
+    <button class="btn" data-sp="15">15×</button>
+  </div>
+
+  <div class="box"><div class="st">차량·주행·도로 설정 (변경 시 초기화)</div><div class="set" id="set"></div></div>
+
+  <div class="grid3" id="cards"></div>
+
+  <div class="legend" id="leg"></div>
+  <div class="charts">
+    <div class="box"><div class="cl">배터리 잔량 변화 (%)</div><div class="cw"><canvas id="chBat"></canvas></div></div>
+    <div class="box"><div class="cl">구간별 소비량 변화 (kWh/km)</div><div class="cw"><canvas id="chCons"></canvas></div></div>
+  </div>
+
+  <div class="box"><div class="st">주행 이벤트</div><div class="log" id="log">▶ 시작을 누르면 주행이 시작됩니다.</div></div>
+
+  <div class="box result" id="result">
+    <div class="rt" id="rTitle">최종 시뮬레이션 결과</div>
+    <div class="rg" id="rGrid"></div>
+  </div>
+</div>
+
+<script>
+const defs=[
+ ['cap','배터리 용량 (kWh)',20,100,1,64],
+ ['base','기준 소비량 (kWh/km)',0.08,0.30,0.005,0.15],
+ ['dist','주행거리 (km)',20,600,5,200],
+ ['speed','평균속도 (km/h)',10,160,1,80],
+ ['charge','출발 잔량 (%)',10,100,1,80],
+ ['stops','[시내] 정지 횟수 (회/km)',0,10,0.1,1],
+ ['wind','[고속도로] 맞바람 (km/h)',0,100,1,20],
+ ['slope','[오르막] 경사각 (°)',0,45,0.5,5]
+];
+const roads=[
+ {k:'시내',c:'#e8954a',f:v=>1+v.stops*0.05},
+ {k:'고속도로',c:'#4a9ee8',f:v=>1+v.wind*0.005},
+ {k:'오르막',c:'#4ab870',f:v=>1+3.5*Math.sin(v.slope*Math.PI/180)}
+];
+const sf=s=>1+Math.max(0,s-60)*0.005;
+const V={};let S=null,timer=null,speed=1,playing=false,charts={};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// 설정 슬라이더
+defs.forEach(([id,lab,mn,mx,st,val])=>{
+  const d=document.createElement('div');d.className='row';
+  d.innerHTML=`<label for="${id}">${lab}</label><output id="o_${id}"></output><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}" value="${val}">`;
+  document.getElementById('set').appendChild(d);
+  d.querySelector('input').addEventListener('input',resetSim);
+});
+// 카드
+document.getElementById('cards').innerHTML=roads.map((r,i)=>`
+<div class="pc"><div class="ph" style="color:${r.c};background:${r.c}14">${r.k} 주행</div>
+<canvas class="cv" id="cv${i}" width="480" height="100"></canvas>
+<div class="gauge"><i id="g${i}" style="background:${r.c}"></i></div>
+<div class="stat" id="s${i}">대기 중</div>
+<div class="info">
+<div class="ic"><div class="iv" id="a${i}">0 km</div><div class="il">주행거리</div></div>
+<div class="ic"><div class="iv" id="b${i}">-</div><div class="il">현재 소비(kWh/km)</div></div>
+<div class="ic"><div class="iv" id="c${i}">0.0</div><div class="il">사용(kWh)</div></div>
+<div class="ic"><div class="iv" id="d${i}">0%</div><div class="il">배터리 잔량</div></div>
+<div class="ic"><div class="iv" id="e${i}">-</div><div class="il">추가 주행가능(km)</div></div>
+<div class="ic"><div class="iv" id="f${i}">-</div><div class="il">예상 결과</div></div>
+</div></div>`).join('');
+document.getElementById('leg').innerHTML=roads.map(r=>`<span><i style="background:${r.c}"></i>${r.k}</span>`).join('');
+
+function makeRng(seed){let v=seed;return()=>{v=Math.sin(v)*10000;return v-Math.floor(v);}}
+
+function resetSim(){
+  clearInterval(timer);playing=false;
+  document.getElementById('btnPlay').textContent='▶ 시작';
+  defs.forEach(d=>{const id=d[0];V[id]=+document.getElementById(id).value;document.getElementById('o_'+id).textContent=(+V[id]).toLocaleString(undefined,{maximumFractionDigits:3});});
+  const start=V.cap*V.charge/100,Sp=sf(V.speed),cf=roads.map(r=>r.f(V));
+  S={start,Sp,cf,rng:makeRng(7),tick:0,
+    r:roads.map(()=>({pos:0,used:0,state:'run',flag20:false,flag10:false,x:[0],bat:[V.charge],cons:[]}))};
+  document.getElementById('log').innerHTML='출발 시 사용 가능 에너지 <b>'+start.toFixed(1)+' kWh</b> · 속도 보정 <b>'+Sp.toFixed(2)+'배</b> · 목표 '+V.dist+'km';
+  document.getElementById('result').style.display='none';
+  document.getElementById('dayDisp').textContent='출발 준비 완료 · 목표 '+V.dist+' km';
+  buildCharts();render();
+}
+
+function buildCharts(){
+  const tc=css('--mut'),gc=css('--bd');
+  ['chBat','chCons'].forEach((id,k)=>{
+    if(charts[id])charts[id].destroy();
+    const cons=k===1;
+    if(typeof Chart==='undefined')return;
+    charts[id]=new Chart(document.getElementById(id),{type:'line',
+      data:{datasets:roads.map(r=>({label:r.k,data:[],borderColor:r.c,backgroundColor:r.c,borderWidth:2,pointRadius:0,tension:.2}))},
+      options:{animation:false,responsive:true,maintainAspectRatio:false,parsing:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{type:'linear',min:0,max:V.dist,ticks:{color:tc,font:{size:9},maxTicksLimit:6},grid:{color:gc}},
+                y:{min:cons?0:0,max:cons?undefined:100,ticks:{color:tc,font:{size:9}},grid:{color:gc}}}}});
+  });
+}
+
+function step(){
+  const dist=V.dist;let alive=false;
+  for(let n=0;n<speed;n++){
+    S.tick++;
+    roads.forEach((rd,i)=>{
+      const p=S.r[i];if(p.state!=='run')return;
+      const cons=V.base*S.Sp*S.cf[i]*(1+(S.rng()-.5)*.12);
+      let km=Math.min(1,dist-p.pos),e=cons*km;
+      if(p.used+e>=S.start){km=(S.start-p.used)/cons;e=S.start-p.used;p.state='dead';}
+      p.pos+=km;p.used+=e;
+      const bat=(S.start-p.used)/V.cap*100;
+      p.x.push(p.pos);p.bat.push(bat);p.cons.push({x:p.pos,y:cons});
+      if(!p.flag20&&bat<=20&&p.state==='run'){p.flag20=true;log(rd,`${p.pos.toFixed(0)}km 지점 — 잔량 20% 이하 ⚠`);}
+      if(!p.flag10&&bat<=10&&p.state==='run'){p.flag10=true;log(rd,`${p.pos.toFixed(0)}km 지점 — 잔량 10% 이하, 충전 필요`);}
+      if(p.state==='dead')log(rd,`${p.pos.toFixed(1)}km 지점에서 방전 — ${(dist-p.pos).toFixed(1)}km 남기고 정지`);
+      else if(p.pos>=dist-1e-9){p.state='done';log(rd,`${dist}km 도착 — 잔량 ${bat.toFixed(1)}%`);}
+    });
+  }
+  render();
+  if(S.r.every(p=>p.state!=='run')){clearInterval(timer);playing=false;document.getElementById('btnPlay').textContent='▶ 다시';finish();}
+}
+
+function log(rd,msg){
+  const l=document.getElementById('log');
+  l.insertAdjacentHTML('beforeend','<p style="color:'+rd.c+'">['+rd.k+'] '+msg+'</p>');
+  l.scrollTop=l.scrollHeight;
+}
+
+function drawCard(i){
+  const cv=document.getElementById('cv'+i),x=cv.getContext('2d'),W=480,H=100,p=S.r[i];
+  x.clearRect(0,0,W,H);
+  const ang=i===2?Math.min(.9,V.slope*Math.PI/180*1.1):0;
+  const L=24,len=432,pt=t=>({x:L+len*Math.cos(ang)*t,y:80-len*Math.sin(ang)*t});
+  const a=pt(0),b=pt(1),mut=css('--dim');
+  x.lineWidth=4;x.lineCap='round';x.strokeStyle=css('--bd');x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();
+  x.strokeStyle=roads[i].c;x.globalAlpha=.9;x.beginPath();x.moveTo(a.x,a.y);const q=pt(p.pos/V.dist);x.lineTo(q.x,q.y);x.stroke();x.globalAlpha=1;
+  if(i===0){const n=Math.min(8,Math.max(1,Math.ceil(V.stops*2)));for(let k=1;k<=n;k++){const t=pt(k/(n+1));x.fillStyle=(Math.floor(S.tick/6)+k)%3?'#4ab870':'#e05050';x.beginPath();x.arc(t.x,t.y-14,3.5,0,7);x.fill();x.fillRect(t.x-.7,t.y-11,1.4,9);}}
+  if(i===1&&V.wind>0){x.fillStyle=mut;x.font='13px sans-serif';const n=Math.ceil(V.wind/25);for(let k=0;k<n;k++)x.fillText('←',60+k*70,22+(k%2)*10);}
+  if(i===2){x.fillStyle=mut;x.font='11px sans-serif';x.fillText('경사 '+V.slope+'°',L,16);}
+  // 차량
+  x.save();x.translate(q.x,q.y);x.rotate(-ang);
+  x.fillStyle=p.state==='dead'?css('--bad'):roads[i].c;x.beginPath();x.roundRect(-14,-17,28,11,3);x.fill();
+  x.fillStyle='rgba(255,255,255,.55)';x.fillRect(-6,-15,12,5);
+  x.fillStyle='#222';x.beginPath();x.arc(-8,-5,3.2,0,7);x.arc(8,-5,3.2,0,7);x.fill();
+  x.restore();
+}
+
+function render(){
+  const mx=Math.max(...S.r.map(p=>p.pos));
+  document.getElementById('dayDisp').textContent=`${mx.toFixed(0)} / ${V.dist} km 주행 중`;
+  roads.forEach((rd,i)=>{
+    const p=S.r[i],bat=Math.max(0,(S.start-p.used)/V.cap*100),last=p.cons.length?p.cons[p.cons.length-1].y:null;
+    const epk=V.base*S.Sp*S.cf[i],set=(id,t)=>document.getElementById(id+i).textContent=t;
+    set('a',p.pos.toFixed(0)+' km');set('b',last?last.toFixed(3):'-');set('c',p.used.toFixed(1));set('d',bat.toFixed(1)+'%');
+    set('e',(Math.max(0,S.start-p.used)/epk).toFixed(0));
+    const need=(V.dist-p.pos)*epk,ok=need<=S.start-p.used;
+    const f=document.getElementById('f'+i);f.textContent=p.state==='dead'?'방전':ok?'도착 가능':'부족 예상';f.style.color=ok&&p.state!=='dead'?'var(--good)':'var(--bad)';
+    const g=document.getElementById('g'+i);g.style.width=bat+'%';g.style.background=bat>30?rd.c:bat>10?'#e8b040':'var(--bad)';
+    const st=document.getElementById('s'+i);
+    st.textContent=p.state==='done'?'✔ 목적지 도착':p.state==='dead'?'⚠ 배터리 방전 — 충전 필요':S.tick?'주행 중':'대기 중';
+    st.style.color=p.state==='done'?'var(--good)':p.state==='dead'?'var(--bad)':'var(--dim)';
+    drawCard(i);
+    if(charts.chBat){charts.chBat.data.datasets[i].data=p.x.map((x,k)=>({x,y:p.bat[k]}));charts.chCons.data.datasets[i].data=p.cons;}
+  });
+  if(charts.chBat){charts.chBat.update('none');charts.chCons.update('none');}
+}
+
+function finish(){
+  document.getElementById('dayDisp').textContent='주행 시뮬레이션 종료';
+  document.getElementById('rGrid').innerHTML=roads.map((rd,i)=>{
+    const p=S.r[i],ok=p.state==='done',bat=(S.start-p.used)/V.cap*100;
+    return `<div class="rc" style="border-top:3px solid ${rd.c}"><b style="color:${rd.c}">${rd.k}</b><br>
+    결과: <span class="${ok?'good':'bad'}">${ok?'도착 성공':'충전 필요'}</span><br>
+    ${ok?'도착 잔량: '+bat.toFixed(1)+'%':'주행한 거리: '+p.pos.toFixed(1)+' km'}<br>
+    사용 에너지: ${p.used.toFixed(1)} kWh<br>
+    평균 소비: ${(p.used/p.pos).toFixed(3)} kWh/km${ok?'':'<br>부족 에너지: '+((V.dist-p.pos)*V.base*S.Sp*S.cf[i]).toFixed(1)+' kWh'}</div>`;
+  }).join('');
+  const eff=roads.map((r,i)=>S.r[i].used/S.r[i].pos),best=eff.indexOf(Math.min(...eff)),worst=eff.indexOf(Math.max(...eff));
+  document.getElementById('rTitle').textContent=`최종 결과 — ${roads[best].k}이(가) 가장 효율적, ${roads[worst].k}이(가) ${((eff[worst]/eff[best]-1)*100).toFixed(0)}% 더 소비`;
+  document.getElementById('result').style.display='block';
+}
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(!playing&&S.r.every(p=>p.state!=='run'))resetSim();
+  if(playing){clearInterval(timer);playing=false;document.getElementById('btnPlay').textContent='▶ 계속';}
+  else{playing=true;document.getElementById('btnPlay').textContent='⏸ 일시정지';timer=setInterval(step,120);}
+});
+document.getElementById('btnReset').addEventListener('click',resetSim);
+document.querySelectorAll('[data-sp]').forEach(b=>b.addEventListener('click',()=>{
+  speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('active',x===b));
+}));
+document.querySelector('[data-sp="1"]').classList.add('active');
+resetSim();
+</script>
+</body>
+</html>
